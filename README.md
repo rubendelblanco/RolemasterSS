@@ -26,6 +26,8 @@ System for playing **Rolemaster Standard System** in Foundry Virtual Tabletop. B
 - Skill categories with configurable progression.
 - Skills with ranks, category bonus, and designations (Occupational, Everyman, Restricted).
 - Skill maneuvers with Static Maneuver table and unified penalties (hits taken, bleeding, stunned, wounds).
+- Each skill has an editable **slug**: a short English name such as `tracking`, the same in any language (empty = made
+  from the name). It is the identity that effects aimed at one skill will use.
 
 ### Spells
 
@@ -39,7 +41,9 @@ System for playing **Rolemaster Standard System** in Foundry Virtual Tabletop. B
 - **Manual fumbles**: the RMSS Effects popup (token HUD skull button) has a Fumble tab, open to every user, to roll a weapon
   fumble (pick one of the character's weapons or a weapon type) or a spell failure (spell family, severity, casting modifiers)
   on purpose, rolling the dice or typing the result. The card goes to the chat.
-- Per-spell macros with access to `spellContext` (RR and targets) for Force spells.
+- Per-spell macros with access to `spellContext` (RR, targets and tags) for Force spells.
+- **Spell tags**: every spell carries tags (`spell`, its realm, and for bolts and balls `elemental` and its element) plus
+  the ones written on the spell. Effects match against them: see [Effects](#effects).
 
 ### Combat
 
@@ -76,6 +80,59 @@ System for playing **Rolemaster Standard System** in Foundry Virtual Tabletop. B
   walking) over rough terrain and only the stretches that cross it cost more: 15 ft of open ground plus 10 ft at
   x2 spends 35 ft. A move that costs more than what is left is refused; pushes, teleports and undoing a move
   cost nothing.
+
+### Effects
+
+Everything the system puts on an actor as an ActiveEffect by itself (Stunned, Bleeding, Penalty, Parry, No parry, Bonus,
+Dying, Dead, Unconscious, the parry stance icon and the fasting Penalty) is defined once in an **effect catalog**,
+`module/effects/effect_catalog.js`: its name, icon, kind of duration, and whether its rounds count down at the end of
+the owner's turn. The rest of the code asks the catalog for the effect data (`buildEffectData`) instead of writing the
+object where it is needed, so a new effect the system creates on its own belongs there.
+
+#### Conditional modifiers
+
+An effect that adds a number to something **only against some kinds of attack**, so spells like Cold Resistance,
+Protection from Elements or Holy Attack need no code of their own. A modifier is `{ target, value, versus }`:
+
+```js
+{ target: "db", value: 5,  versus: ["spell", "elemental"] }  // +5 DB against elemental spell attacks
+{ target: "rr", value: 5,  versus: ["spell"] }               // +5 to resistance rolls against spells
+{ target: "ob", value: 15, versus: ["weapon"] }              // +15 to its own weapon attacks
+```
+
+They live in `flags.rmss.modifiers` of an ActiveEffect; create one from a macro with
+[`game.rmss.effects.applyConditionalModifier`](#macro-helpers). `versus` is a list of tags and the modifier counts when the
+attack (or the roll) carries **all** of them; an empty list means always, and "or" is written as two modifiers.
+
+| Target | Where it counts |
+|---|---|
+| `db` | The defender's DB in the attack confirmation, for weapon attacks and for elemental spell attacks (bolts and balls) |
+| `ob` | The "Others" field of the attack confirmation, for the holder's weapon and spell attacks |
+| `rr` | The resistance roll dropdown (by what the category resists; the label says when effects are in the total) and `game.rmss.rollResistance` (with the spell's `tags`) |
+
+They do not change the numbers on the character sheet. A modifier lasts a number of `seconds` of game time or of `rounds`;
+rounds count down when the owner's turn ends in combat, and either way it stops counting as soon as it runs out.
+(The older `flags.rmss.elementalDefenseBonus` is still read as +N DB against elemental spell attacks.)
+
+Tags are in English and always lower case:
+
+| What carries them | Tags |
+|---|---|
+| An attack with a weapon (or a creature's natural attack) | `weapon`, and `melee` or `missile` (missile and thrown weapons) |
+| An elemental spell attack (BE, DE, or any spell with an attack table) | `spell`, `elemental`, and the element its attack table names: `fire`/`heat`, `ice`/`cold`, `electricity`, `water` (a table called `cold_bolt` counts as ice) |
+| A spell, by the realm it is cast from | `spell`, plus `essence`, `channeling`, `mentalism` or `arcane` (a hybrid list gives both) |
+| A resistance roll category | The magic ones: `spell` and their realm(s). The others: `poison`, `disease`, `fear` |
+| Written on the spell (`system.spell_tags`) | Anything: `charm`, `illusion`, `cold`... |
+
+Elements known by two names are paired: writing `ice` on a spell also gives it `cold` and the other way round, and the
+same with `fire` and `heat`, so an effect that names either one covers the spell.
+
+#### Spell tags
+
+A spell's tags are the ones the system derives (above) plus the ones written on it. Write them in the **Tags** section of
+the spell sheet; `CONFIG.rmss.spell_tag_types` offers suggestions, but any tag can be written. A Force spell with targets
+hands them to its macro as `spellContext.tags`. In every tag field (item tags, container allowed tags, creature tags,
+slaying and spell tags), picking a suggestion from the list adds the tag without pressing Enter.
 
 ### Items
 
@@ -173,11 +230,15 @@ General-purpose helpers meant for macros (hotbar buttons, item macros, etc.):
 - **`game.rmss.findAmmoStacksForWeapon(actorId, weaponItemId)`** — same, but resolved from a
   specific missile weapon's own `system.ammoType` instead of a tag you pick yourself.
 
-- **`game.rmss.rollResistance({ target, attackerLevel, defenderLevel?, modifier? })`** — rolls
+- **`game.rmss.rollResistance({ target, attackerLevel, defenderLevel?, modifier?, category?, tags?, rrTarget?, silent? })`** — rolls
   a Resistance Roll against `target` (a Token/TokenDocument, or its id) and returns
   `{ success, finalRoll, rrTarget }` immediately, so a spell/item macro can branch on the
   outcome. `defenderLevel` defaults to the target's own actor level if omitted. Posts the same
-  RR result card to chat as the Token HUD's Effects popup.
+  RR result card to chat as the Token HUD's Effects popup. `category` (a resistance of the character sheet,
+  e.g. `"essence"`) adds the target's own bonus for it; `tags` (use `spellContext.tags` in a Force spell macro)
+  adds what the target's [conditional modifiers](#conditional-modifiers) give against that kind of spell;
+  `rrTarget` replaces the number worked out from the levels (e.g. `spellContext.targetRRs[i].finalRR`);
+  `silent: true` skips the per-roll card.
 
   ```js
   for (const target of Array.from(game.user.targets)) {
@@ -188,6 +249,29 @@ General-purpose helpers meant for macros (hotbar buttons, item macros, etc.):
     if (success) { /* target resisted */ } else { /* effect takes hold */ }
   }
   ```
+
+- **`game.rmss.effects.applyConditionalModifier(actors, { name, modifiers, seconds | rounds, description?, img?, replaceKey?, origin? })`**
+  — puts a [conditional modifier](#conditional-modifiers) effect on one or more actors (Actors, Tokens, or an array of
+  them) and returns `{ applied, failed }` (actor uuids). The actors the user can write to get it directly; for the rest a
+  GM client does it, so a player can buff an ally without the GM doing anything, as long as a GM is connected.
+  `replaceKey` replaces the effect with that key the actor already has instead of stacking a second one (for instance
+  `` `prayer:${actor.uuid}` ``). It throws, before touching anybody, if the modifiers or the duration are not valid.
+
+  ```js
+  await game.rmss.effects.applyConditionalModifier(allies, {
+    name: "Prayer of Protection",
+    modifiers: [
+      { target: "db", value: 5, versus: ["spell", "elemental"] },
+      { target: "rr", value: 5, versus: ["spell"] }
+    ],
+    seconds: casterLevel * 60,
+    replaceKey: `prayer-of-protection:${actor.uuid}`
+  });
+  ```
+
+- **`game.rmss.applyEffectsAsGM({ actorUuids, effectData, replaceKey? })`** — the lower level of the one above: creates (or,
+  with `replaceKey`, replaces) one ActiveEffect on every actor through a GM client, for effect data built by hand. Returns
+  `{ applied, failed }`.
 
 - **`game.rmss.scheduleDelayedAction({ combat?, roundsFromNow?, atRound?, command, context? })`**
   — schedules `command` (a JS code string, same as an item macro) to run automatically once
