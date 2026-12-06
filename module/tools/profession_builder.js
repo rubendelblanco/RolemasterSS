@@ -1,4 +1,5 @@
 import { slugify } from "../core/armor/armor_skill_group.js";
+import { effectiveSkillSlug } from "../core/skills/skill_slug.js";
 
 /**
  * Builds the `system` data of a profession from its definition (see PROFESSION_DEFINITIONS in profession_txt_parser.js)
@@ -15,11 +16,6 @@ import { slugify } from "../core/armor/armor_skill_group.js";
  * invented: it is left out and reported, so nothing is linked to something that is not there.
  */
 
-/** @param {{ name: string, system?: { slug?: string } }} skill */
-function skillSlug(skill) {
-    return skill?.system?.slug || slugify(skill?.name);
-}
-
 /**
  * The catalog skill that any of the given names stands for, or null.
  * @param {string[]} names
@@ -28,7 +24,7 @@ function skillSlug(skill) {
 export function findSkillByNames(names, skills) {
     const wanted = new Set((names ?? []).map(slugify).filter(Boolean));
     if (!wanted.size) return null;
-    return (skills ?? []).find((s) => wanted.has(slugify(s.name)) || wanted.has(skillSlug(s))) ?? null;
+    return (skills ?? []).find((s) => wanted.has(slugify(s.name)) || wanted.has(effectiveSkillSlug(s))) ?? null;
 }
 
 /**
@@ -49,14 +45,14 @@ export function buildProfessionSystem(def, costs, catalog = {}) {
     for (const entry of def.skillBonuses ?? []) {
         const skill = findSkillByNames(entry.names, skills);
         report.skills.push({ names: entry.names, found: skill ? skill.name : null, what: `+${entry.bonus}` });
-        if (skill) professionBonuses.push({ slug: skillSlug(skill), bonus: entry.bonus, type: "skill" });
+        if (skill) professionBonuses.push({ slug: effectiveSkillSlug(skill), bonus: entry.bonus, type: "skill" });
     }
 
     const skillDesignations = [];
     for (const entry of def.designations ?? []) {
         const skill = findSkillByNames(entry.names, skills);
         report.skills.push({ names: entry.names, found: skill ? skill.name : null, what: entry.designation });
-        if (skill) skillDesignations.push({ slug: skillSlug(skill), designation: entry.designation });
+        if (skill) skillDesignations.push({ slug: effectiveSkillSlug(skill), designation: entry.designation });
     }
 
     const basicSpellLists = [];

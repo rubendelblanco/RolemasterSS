@@ -3,6 +3,7 @@ import RankCalculator from "../../core/skills/rmss_rank_calculator.js";
 import ItemMacroEditor from "../../core/macros/item_macro_editor.js";
 import { bindMacroDropZone } from "../items/macro_drop_util.js";
 import { getCategoryManeuverType } from "../../core/skills/skill_maneuver_type.js";
+import { slugify } from "../../core/skills/skill_slug.js";
 
 export default class RMSSSkillSheet extends ItemSheet {
 
@@ -36,6 +37,8 @@ export default class RMSSSkillSheet extends ItemSheet {
       item: baseData.item,
       system: baseData.item.system,
       config: CONFIG.rmss,
+      // What the slug would be if it were left empty, shown in the field as a hint
+      defaultSlug: slugify(baseData.item.name),
       owned_skillcats: ownedSkillCategories,
       enrichedDescription: enrichedDescription,
       selected_skillcat: selectedSkillCategory,
@@ -58,6 +61,11 @@ export default class RMSSSkillSheet extends ItemSheet {
     super.activateListeners(html);
 
     bindMacroDropZone(this, html);
+
+    // The slug is written as lower case words with hyphens, whatever is typed in the field
+    html.find('input[name="system.slug"]').on("change", (ev) => {
+      ev.currentTarget.value = slugify(ev.currentTarget.value);
+    });
 
     const actor = this.item.actor;
 // If the skill is not owned by an actor (compendium, etc.), stop here

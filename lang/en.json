@@ -1051,6 +1051,8 @@
             "category": "Category",
             "offensive": "Offensive?",
             "maneuver_type": "Maneuver type",
+            "slug": "Slug",
+            "slug_hint": "Short English name that says which skill this is (tracking, hiding...), the same in any language. Effects aimed at one skill use it. Empty = made from the name.",
             "maneuver_type_auto": "Auto (by category: {type})",
             "maneuver_type_moving": "Moving",
             "maneuver_type_static": "Static",

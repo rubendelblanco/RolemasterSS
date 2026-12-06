@@ -1051,6 +1051,8 @@
       "category": "Categoría",
       "offensive": "¿Ofensiva?",
       "maneuver_type": "Tipo de maniobra",
+      "slug": "Slug",
+      "slug_hint": "Nombre corto en inglés que identifica la habilidad (tracking, hiding...), igual en cualquier idioma. Los efectos que apuntan a una habilidad concreta lo usan. Vacío = se hace a partir del nombre.",
       "maneuver_type_auto": "Auto (según la categoría: {type})",
       "maneuver_type_moving": "De movimiento",
       "maneuver_type_static": "Estática",

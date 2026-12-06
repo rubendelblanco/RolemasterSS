@@ -13,6 +13,7 @@
                     <th>{{localize "rmss.skill.designation"}}</th>
                     <th>{{localize "rmss.skill.offensive"}}</th>
                     <th>{{localize "rmss.skill.maneuver_type"}}</th>
+                    <th title="{{localize 'rmss.skill.slug_hint'}}">{{localize "rmss.skill.slug"}}</th>
                 </tr>
                 <tr>
                     <td>
@@ -38,6 +39,9 @@
                         <select name="system.maneuver_type" class="app-stat-selector" value="{{system.maneuver_type}}" itemid="{{ item._id }}">
                             {{selectOptions maneuverTypes selected=system.maneuver_type}}
                         </select>
+                    </td>
+                    <td>
+                        <input type="text" name="system.slug" value="{{system.slug}}" placeholder="{{defaultSlug}}" autocomplete="off" title="{{localize 'rmss.skill.slug_hint'}}"/>
                     </td>
                 </tr>
             </table>
